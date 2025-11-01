@@ -1,0 +1,7 @@
+---
+- name: Deploy Service
+  hosts: service_server
+  become: false
+
+  roles:
+    - service_deployment

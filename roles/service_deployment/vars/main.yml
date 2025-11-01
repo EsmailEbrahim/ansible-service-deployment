@@ -1,0 +1,4 @@
+repo_path: <service_repo_path>
+repo_branch: <service_repo_branch>
+repo_url: git@github.com:<user_or_org>/<service_repo>.git
+docker_compose_file: docker-compose.yml

@@ -1,0 +1,38 @@
+---
+- name: Ensure service directory exists
+  file:
+    path: "{{ repo_path }}"
+    state: directory
+    owner: <server_user>
+    mode: '0755'
+
+- name: Check if repo already exists
+  stat:
+    path: "{{ repo_path }}/.git"
+  register: git_repo
+
+- name: Clone repo if not exists
+  git:
+    repo: "{{ repo_url }}"
+    dest: "{{ repo_path }}"
+    version: "{{ repo_branch }}"
+    accept_hostkey: yes
+  when: not git_repo.stat.exists
+
+- name: Pull latest changes
+  git:
+    repo: "{{ repo_url }}"
+    dest: "{{ repo_path }}"
+    version: "{{ repo_branch }}"
+    accept_hostkey: yes
+    force: yes
+
+- name: Restart Docker containers using docker compose CLI
+  shell: |
+    docker compose restart
+  args:
+    chdir: "{{ repo_path }}"
+  register: restart_output
+
+- debug:
+    msg: "{{ restart_output.stdout_lines + restart_output.stderr_lines }}"

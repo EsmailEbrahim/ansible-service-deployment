@@ -1,0 +1,71 @@
+---
+- name: Setup SSH key for <server_user> user and GitHub access
+  hosts: service_server
+  become: true
+  vars:
+    ssh_key_dir_local: "{{ playbook_dir | dirname }}/ssh-keys"
+    ssh_key_name: "service_github"
+    ssh_remote_home: "/home/<server_user>/.ssh"
+    ssh_key_path_remote: "{{ ssh_remote_home }}/{{ ssh_key_name }}"
+    ssh_pub_key_local: "{{ ssh_key_dir_local }}/{{ ssh_key_name }}.pub"
+    ssh_priv_key_local: "{{ ssh_key_dir_local }}/{{ ssh_key_name }}"
+
+  tasks:
+    - name: Ensure local ssh-keys directory exists
+      local_action:
+        module: file
+        path: "{{ ssh_key_dir_local }}"
+        state: directory
+        mode: '0700'
+
+    - name: Generate SSH key locally if not exists
+      local_action:
+        module: openssh_keypair
+        path: "{{ ssh_key_dir_local }}/{{ ssh_key_name }}"
+        type: rsa
+        size: 4096
+        comment: "ansible-service-deployment"
+      run_once: true
+
+    - name: Ensure remote .ssh directory exists
+      file:
+        path: "{{ ssh_remote_home }}"
+        state: directory
+        owner: <server_user>
+        mode: '0700'
+
+    - name: Copy private key to remote
+      copy:
+        src: "{{ ssh_priv_key_local }}"
+        dest: "{{ ssh_key_path_remote }}"
+        owner: <server_user>
+        mode: '0600'
+
+    - name: Copy public key to remote
+      copy:
+        src: "{{ ssh_pub_key_local }}"
+        dest: "{{ ssh_key_path_remote }}.pub"
+        owner: <server_user>
+        mode: '0644'
+
+    - name: Ensure public key is authorized for <server_user>
+      authorized_key:
+        user: <server_user>
+        state: present
+        key: "{{ lookup('file', ssh_pub_key_local) }}"
+
+    - name: Print public key for GitHub deploy key setup
+      local_action:
+        module: shell
+        cmd: cat "{{ ssh_pub_key_local }}"
+      register: pubkey
+      run_once: true
+
+    - name: Show GitHub deploy key
+      debug:
+        msg: |
+          ✅ Add the following public key to your GitHub repo:
+          Repo: https://github.com/<user_or_org>/<service_repo>
+          Settings → Deploy keys → Add deploy key
+          Key:
+          {{ pubkey.stdout }}
